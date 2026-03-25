@@ -2,9 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Play, Square, Pause, Download, Share2, Wand2, Loader2, AudioLines } from 'lucide-react';
 import { CostDashboard } from './components/CostDashboard';
 import { VoiceSettings, VoiceConfig } from './components/VoiceSettings';
+import { AudioHistory } from './components/AudioHistory';
 import { addCostData } from './store/costStore';
+import { saveAudio, SavedAudio } from './store/audioStore';
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<'settings' | 'history'>('settings');
   const [text, setText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isOptimizing, setIsOptimizing] = useState(false);
@@ -17,6 +20,8 @@ export default function App() {
     voiceName: 'Kore',
     speed: 1.0,
     pitch: 0.0,
+    preset: 'none',
+    isSSML: false,
   });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -61,7 +66,12 @@ export default function App() {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voiceName: voiceConfig.voiceName }),
+        body: JSON.stringify({ 
+          text, 
+          voiceName: voiceConfig.voiceName,
+          preset: voiceConfig.preset,
+          isSSML: voiceConfig.isSSML
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -70,6 +80,17 @@ export default function App() {
       const url = URL.createObjectURL(audioBlob);
       setAudioUrl(url);
       addCostData(text.length);
+
+      // Save to history
+      await saveAudio({
+        id: Date.now().toString(),
+        text: text.substring(0, 150) + (text.length > 150 ? '...' : ''),
+        audioData: data.audio,
+        date: Date.now(),
+        preset: voiceConfig.preset,
+        voiceName: voiceConfig.voiceName
+      });
+      window.dispatchEvent(new Event('history_updated'));
 
       // Auto-play
       setTimeout(() => {
@@ -128,6 +149,21 @@ export default function App() {
     } catch (err) {
       console.error('Share failed', err);
     }
+  };
+
+  const handlePlayHistory = (item: SavedAudio) => {
+    const audioBlob = new Blob([Uint8Array.from(atob(item.audioData), c => c.charCodeAt(0))], { type: 'audio/wav' });
+    const url = URL.createObjectURL(audioBlob);
+    setAudioUrl(url);
+    setText(item.text.replace('...', '')); // Restore partial text
+    setVoiceConfig(prev => ({ ...prev, voiceName: item.voiceName, preset: item.preset }));
+    
+    setTimeout(() => {
+      if (audioRef.current) {
+        audioRef.current.play().catch(console.error);
+        setIsPlaying(true);
+      }
+    }, 100);
   };
 
   return (
@@ -230,9 +266,28 @@ export default function App() {
           </div>
         </div>
 
-        {/* Right Column: Settings */}
-        <div className="lg:col-span-1">
-          <VoiceSettings config={voiceConfig} onChange={setVoiceConfig} />
+        {/* Right Column: Settings & History */}
+        <div className="lg:col-span-1 flex flex-col gap-4">
+          <div className="flex bg-black/40 p-1 rounded-xl border border-[var(--color-glass-border)]">
+            <button
+              onClick={() => setActiveTab('settings')}
+              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${activeTab === 'settings' ? 'bg-[#FFD700] text-black shadow-md' : 'text-[var(--text-muted)] hover:text-white'}`}
+            >
+              Einstellungen
+            </button>
+            <button
+              onClick={() => setActiveTab('history')}
+              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${activeTab === 'history' ? 'bg-[#FFD700] text-black shadow-md' : 'text-[var(--text-muted)] hover:text-white'}`}
+            >
+              Verlauf
+            </button>
+          </div>
+          
+          {activeTab === 'settings' ? (
+            <VoiceSettings config={voiceConfig} onChange={setVoiceConfig} />
+          ) : (
+            <AudioHistory onPlay={handlePlayHistory} />
+          )}
         </div>
       </main>
 

@@ -12,15 +12,22 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 app.post('/api/tts', async (req, res) => {
   try {
-    const { text, voiceName } = req.body;
+    const { text, voiceName, preset, isSSML } = req.body;
 
     if (!text) {
       return res.status(400).json({ error: 'Text is required' });
     }
 
+    let promptText = text;
+    if (isSSML) {
+      promptText = `Read the following SSML text, applying the appropriate pauses, emphasis, and pronunciation as indicated by the tags:\n\n${text}`;
+    } else if (preset && preset !== 'none') {
+      promptText = `Read the following text in a ${preset} tone:\n\n${text}`;
+    }
+
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash-preview-tts",
-      contents: [{ parts: [{ text }] }],
+      contents: [{ parts: [{ text: promptText }] }],
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: {

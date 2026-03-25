@@ -6,6 +6,8 @@ export interface VoiceConfig {
   voiceName: string;
   speed: number;
   pitch: number;
+  preset: string;
+  isSSML: boolean;
 }
 
 interface Props {
@@ -86,6 +88,39 @@ export function VoiceSettings({ config, onChange }: Props) {
             disabled
             className="w-full accent-[#C0C0C0]"
           />
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--text-muted)] uppercase tracking-wider mb-2">Stil / Emotion</label>
+          <select
+            value={config.preset}
+            onChange={(e) => update('preset', e.target.value)}
+            disabled={config.isSSML}
+            className="w-full bg-black/40 border border-[var(--color-glass-border)] rounded-lg p-2.5 text-sm focus:outline-none focus:border-[#FFD700] transition-colors appearance-none text-[var(--text-main)] disabled:opacity-50"
+          >
+            <option value="none">Standard</option>
+            <option value="narration">Erzählung (Narration)</option>
+            <option value="storytelling">Geschichtenerzähler (Storytelling)</option>
+            <option value="news reporting">Nachrichten (News Reporting)</option>
+            <option value="excited">Begeistert (Excited)</option>
+            <option value="calm">Ruhig (Calm)</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-between p-3 bg-black/40 border border-[var(--color-glass-border)] rounded-lg mt-2">
+          <div>
+            <label className="block text-sm text-[var(--text-main)]">SSML Modus</label>
+            <span className="text-xs text-[var(--text-muted)]">Erweiterte Sprachsteuerung</span>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input 
+              type="checkbox" 
+              className="sr-only peer" 
+              checked={config.isSSML}
+              onChange={(e) => update('isSSML', e.target.checked)}
+            />
+            <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#FFD700]"></div>
+          </label>
         </div>
       </div>
     </div>
