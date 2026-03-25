@@ -1,20 +1,60 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# AuraVoice TTS
 
-# Run and deploy your AI Studio app
+AuraVoice TTS is a premium, production-ready Text-to-Speech application powered by Google's Gemini AI. It features a futuristic dark glassmorphism design, real-time audio generation, cost tracking, and advanced voice controls including SSML and emotion presets.
 
-This contains everything you need to run your app locally.
+## Key Features
+- **High-Quality TTS**: Powered by `gemini-2.5-flash-preview-tts`.
+- **Text Optimizer**: Non-destructive text cleaning using `gemini-3-flash-preview` to improve speech flow without altering meaning.
+- **Advanced Voice Controls**: Support for SSML, emotion presets, speed adjustment, and multiple languages.
+- **Cost Tracking**: Live dashboard monitoring character usage and estimated API costs.
+- **Local History**: IndexedDB-based local storage for saving and replaying past audio generations.
+- **Premium UI**: 4K-ready, futuristic dark theme with gold/silver accents and glassmorphism.
 
-View your app in AI Studio: https://ai.studio/apps/33383309-e2de-4d87-ae68-ba9deea92cdd
+## Prerequisites
+- **Docker Desktop** (Recommended for Windows/Mac)
+- **Node.js 22+** (For local development without Docker)
+- **Gemini API Key**: You need an active API key from Google AI Studio.
 
-## Run Locally
+## Recommended Setup (Windows One-Click)
 
-**Prerequisites:**  Node.js
+1. Clone or download this repository.
+2. Rename `.env.example` to `.env` and insert your `GEMINI_API_KEY`.
+3. Double-click `start.bat`.
 
+The script will automatically check for Docker, build the images, start the container, and open the application in your default browser (`http://localhost:3000`).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Local Setup (Without Docker)
+
+If you prefer to run the application natively:
+
+1. **Install Dependencies**:
+   ```bash
+   npm install
+   ```
+2. **Configure Environment**:
+   Copy `.env.example` to `.env` and add your `GEMINI_API_KEY`.
+3. **Start Development Server**:
+   ```bash
+   npm run dev
+   ```
+4. **Build for Production**:
+   ```bash
+   npm run build
+   npm start
+   ```
+
+## Usage Instructions
+1. **Input Text**: Type or paste your text into the main text area.
+2. **Optimize (Optional)**: Click "Text Optimieren" to automatically clean up markdown or special characters that might disrupt the TTS engine.
+3. **Configure Voice**: Use the right-hand panel to select the language, voice, speed, and emotional preset. Toggle "SSML Modus" if you are using raw SSML tags.
+4. **Generate**: Click "Audio Generieren". The audio will play automatically once ready.
+5. **History**: Switch to the "Verlauf" tab to view, replay, or delete past generations.
+
+## Troubleshooting
+
+- **Docker fails to start**: Ensure Docker Desktop is running and you have virtualization enabled in your BIOS.
+- **API Errors / Audio not generating**: Check your `.env` file to ensure the `GEMINI_API_KEY` is correct and has not exceeded its quota.
+- **Port 3000 is in use**: If another application is using port 3000, modify the `docker-compose.yml` port mapping (e.g., `"8080:3000"`).
+
+## API Keys and Cost
+This application uses the Google Gemini API. While there is a free tier available, high-volume usage may incur costs. The application includes a built-in cost tracker that estimates usage based on character count. Please monitor your Google Cloud Console for actual billing metrics.

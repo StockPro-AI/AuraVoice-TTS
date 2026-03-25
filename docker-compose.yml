@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  auravoice-tts:
+    build: .
+    container_name: auravoice-tts
+    ports:
+      - "3000:3000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - NODE_ENV=production
+    restart: unless-stopped

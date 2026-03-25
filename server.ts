@@ -15,7 +15,13 @@ app.post('/api/tts', async (req, res) => {
     const { text, voiceName, preset, isSSML } = req.body;
 
     if (!text) {
-      return res.status(400).json({ error: 'Text is required' });
+      return res.status(400).json({ 
+        error: { 
+          code: 'VALIDATION_ERROR', 
+          message: 'Text ist erforderlich.', 
+          action: 'Bitte geben Sie einen Text in das Textfeld ein.' 
+        } 
+      });
     }
 
     let promptText = text;
@@ -42,11 +48,23 @@ app.post('/api/tts', async (req, res) => {
     if (base64Audio) {
       res.json({ audio: base64Audio });
     } else {
-      res.status(500).json({ error: 'No audio generated' });
+      res.status(500).json({ 
+        error: { 
+          code: 'TTS_GENERATION_ERROR', 
+          message: 'Die KI hat kein Audio generiert.', 
+          action: 'Bitte versuchen Sie es mit einem anderen Text oder einer anderen Stimme erneut.' 
+        } 
+      });
     }
   } catch (error: any) {
     console.error('TTS Error:', error);
-    res.status(500).json({ error: error.message || 'Failed to generate speech' });
+    res.status(500).json({ 
+      error: { 
+        code: 'API_ERROR', 
+        message: error.message || 'Fehler bei der Kommunikation mit der Gemini API.', 
+        action: 'Überprüfen Sie Ihren API-Schlüssel und Ihr Kontingent (Quota).' 
+      } 
+    });
   }
 });
 
@@ -54,7 +72,13 @@ app.post('/api/optimize', async (req, res) => {
   try {
     const { text } = req.body;
     if (!text) {
-      return res.status(400).json({ error: 'Text is required' });
+      return res.status(400).json({ 
+        error: { 
+          code: 'VALIDATION_ERROR', 
+          message: 'Text ist erforderlich.', 
+          action: 'Bitte geben Sie einen Text ein, bevor Sie optimieren.' 
+        } 
+      });
     }
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
@@ -66,7 +90,13 @@ app.post('/api/optimize', async (req, res) => {
     res.json({ text: response.text });
   } catch (error: any) {
     console.error('Optimize Error:', error);
-    res.status(500).json({ error: error.message || 'Failed to optimize text' });
+    res.status(500).json({ 
+      error: { 
+        code: 'OPTIMIZATION_ERROR', 
+        message: error.message || 'Fehler bei der Textoptimierung.', 
+        action: 'Versuchen Sie es später erneut oder überprüfen Sie Ihre API-Verbindung.' 
+      } 
+    });
   }
 });
 

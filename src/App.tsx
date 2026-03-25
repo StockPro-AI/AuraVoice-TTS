@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Square, Pause, Download, Share2, Wand2, Loader2, AudioLines } from 'lucide-react';
+import { Play, Square, Pause, Download, Share2, Wand2, Loader2, AudioLines, AlertTriangle } from 'lucide-react';
 import { CostDashboard } from './components/CostDashboard';
 import { VoiceSettings, VoiceConfig } from './components/VoiceSettings';
 import { AudioHistory } from './components/AudioHistory';
 import { addCostData } from './store/costStore';
 import { saveAudio, SavedAudio } from './store/audioStore';
+import { AppError, parseError } from './utils/errors';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'settings' | 'history'>('settings');
@@ -13,7 +14,7 @@ export default function App() {
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [appError, setAppError] = useState<AppError | null>(null);
 
   const [voiceConfig, setVoiceConfig] = useState<VoiceConfig>({
     language: 'de-DE',
@@ -35,18 +36,31 @@ export default function App() {
   const handleOptimize = async () => {
     if (!text.trim()) return;
     setIsOptimizing(true);
-    setError(null);
+    setAppError(null);
     try {
       const res = await fetch('/api/optimize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       });
+      
+      if (!res.ok) {
+        const errorData = await parseError(res);
+        throw errorData;
+      }
+      
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
       setText(data.text);
     } catch (err: any) {
-      setError(err.message || 'Fehler bei der Textoptimierung');
+      if (err.code) {
+        setAppError(err as AppError);
+      } else {
+        setAppError({
+          code: 'INTERNAL_ERROR',
+          message: err.message || 'Ein unerwarteter Fehler ist aufgetreten.',
+          action: 'Bitte laden Sie die Seite neu.'
+        });
+      }
     } finally {
       setIsOptimizing(false);
     }
@@ -55,7 +69,7 @@ export default function App() {
   const handleGenerate = async () => {
     if (!text.trim()) return;
     setIsGenerating(true);
-    setError(null);
+    setAppError(null);
     setAudioUrl(null);
     if (audioRef.current) {
       audioRef.current.pause();
@@ -73,8 +87,13 @@ export default function App() {
           isSSML: voiceConfig.isSSML
         }),
       });
+      
+      if (!res.ok) {
+        const errorData = await parseError(res);
+        throw errorData;
+      }
+      
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
 
       const audioBlob = new Blob([Uint8Array.from(atob(data.audio), c => c.charCodeAt(0))], { type: 'audio/wav' });
       const url = URL.createObjectURL(audioBlob);
@@ -100,7 +119,15 @@ export default function App() {
       }, 100);
 
     } catch (err: any) {
-      setError(err.message || 'Fehler bei der Audio-Generierung');
+      if (err.code) {
+        setAppError(err as AppError);
+      } else {
+        setAppError({
+          code: 'INTERNAL_ERROR',
+          message: err.message || 'Ein unerwarteter Fehler ist aufgetreten.',
+          action: 'Bitte versuchen Sie es erneut.'
+        });
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -206,9 +233,20 @@ export default function App() {
             </div>
           </div>
 
-          {error && (
-            <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {error}
+          {appError && (
+            <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 backdrop-blur-md flex flex-col gap-2 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+              <div className="flex items-center gap-2 text-red-400 font-semibold">
+                <AlertTriangle className="w-5 h-5" />
+                <span>{appError.message}</span>
+              </div>
+              {appError.action && (
+                <div className="text-sm text-red-300/80 pl-7">
+                  <span className="font-medium">Aktion:</span> {appError.action}
+                </div>
+              )}
+              <div className="text-xs text-red-500/50 pl-7 font-mono">
+                Fehlercode: {appError.code}
+              </div>
             </div>
           )}
 
