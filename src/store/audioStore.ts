@@ -6,6 +6,7 @@ export interface SavedAudio {
   preset: string;
   voiceName: string;
   isSSML: boolean;
+  status: string;
 }
 
 export const getSavedAudios = async (): Promise<SavedAudio[]> => {

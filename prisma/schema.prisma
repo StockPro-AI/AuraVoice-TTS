@@ -45,7 +45,10 @@ model TtsRequest {
   voiceConfig   VoiceConfig @relation(fields: [voiceConfigId], references: [id])
   audioFileId   String?     @unique
   audioFile     AudioFile?  @relation(fields: [audioFileId], references: [id])
-  status        String      // "PENDING", "COMPLETED", "FAILED"
+  status        String      // "QUEUED", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"
+  failureReason String?
+  retryCount    Int         @default(0)
+  jobId         String?     // BullMQ job ID
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 }

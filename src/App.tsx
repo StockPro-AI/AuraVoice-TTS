@@ -93,25 +93,46 @@ export default function App() {
       }
       
       const data = await res.json();
-      setAudioUrl(data.audioUrl);
+      const { jobId, id: ttsRequestId } = data;
 
-      // Notify components to refresh data
-      window.dispatchEvent(new Event('cost_updated'));
-      window.dispatchEvent(new Event('history_updated'));
-
-      // Auto-play
-      setTimeout(() => {
-        if (audioRef.current) {
-          audioRef.current.play().catch(console.error);
+      // Poll for job status
+      let isCompleted = false;
+      while (!isCompleted) {
+        await new Promise(resolve => setTimeout(resolve, 2000)); // Poll every 2 seconds
+        
+        const statusRes = await fetch(`/api/jobs/status/${ttsRequestId}`);
+        if (!statusRes.ok) {
+          throw new Error('Fehler beim Abrufen des Job-Status.');
         }
-      }, 100);
+        
+        const statusData = await statusRes.json();
+        
+        if (statusData.status === 'COMPLETED') {
+          isCompleted = true;
+          setAudioUrl(statusData.audioUrl);
+          
+          // Notify components to refresh data
+          window.dispatchEvent(new Event('cost_updated'));
+          window.dispatchEvent(new Event('history_updated'));
+
+          // Auto-play
+          setTimeout(() => {
+            if (audioRef.current) {
+              audioRef.current.play().catch(console.error);
+            }
+          }, 100);
+        } else if (statusData.status === 'FAILED') {
+          isCompleted = true;
+          throw new Error(statusData.failureReason || 'Die Generierung ist fehlgeschlagen.');
+        }
+      }
 
     } catch (err: any) {
       if (err.code) {
         setAppError(err as AppError);
       } else {
         setAppError({
-          code: 'INTERNAL_ERROR',
+          code: 'JOB_ERROR',
           message: err.message || 'Ein unerwarteter Fehler ist aufgetreten.',
           action: 'Bitte versuchen Sie es erneut.'
         });

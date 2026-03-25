@@ -56,6 +56,6 @@ echo [INFO] Oeffne Browser...
 
 :: 6. Automatically open the UI in the browser after startup
 timeout /t 3 >nul
-start http://localhost:3000
+start http://localhost:3478
 
 pause

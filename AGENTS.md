@@ -11,20 +11,22 @@ AuraVoice TTS is a premium, production-ready Text-to-Speech application. It aims
 - **Infrastructure**: Docker, Docker Compose, Windows BAT script.
 
 ## Key Files and Responsibilities
-- `server.ts`: Express backend. Handles API routes (`/api/tts`, `/api/optimize`, `/api/history`, `/api/costs`), Vite middleware, and secure Gemini API communication.
+- `server.ts`: Express backend. Handles API routes (`/api/tts`, `/api/optimize`, `/api/history`, `/api/costs`, `/api/jobs/status/:id`), Vite middleware, and secure Gemini API communication.
+- `src/server/worker.ts`: BullMQ worker process. Consumes jobs from the `tts-generation` queue, calls the Gemini API, saves audio, and updates the database.
+- `src/server/queue.ts`: BullMQ queue initialization and Redis connection for the queue.
 - `prisma/schema.prisma`: Database schema defining Users, VoiceConfigs, TtsRequests, AudioFiles, UsageCosts, and ErrorLogs.
 - `src/server/db.ts`: Prisma client initialization and default user management.
 - `src/server/redis.ts`: Redis client initialization with graceful fallback.
-- `src/App.tsx`: Main React component. Manages state, API calls, and layout.
+- `src/App.tsx`: Main React component. Manages state, API calls, job polling, and layout.
 - `src/utils/errors.ts`: Centralized error handling definitions and parsers.
 - `src/store/audioStore.ts`: API wrapper for fetching/deleting audio history from the backend.
 - `src/store/costStore.ts`: API wrapper for fetching API usage costs from the backend.
 - `src/index.css`: Tailwind imports and custom CSS variables defining the glassmorphism and gold/silver design system.
 
 ## Build and Run Instructions
-- **Local Dev**: `npm run dev` (starts `tsx server.ts`).
+- **Local Dev**: `npm run dev` (starts `tsx server.ts`). You also need to run `npx tsx src/server/worker.ts` in a separate terminal.
 - **Production Build**: `npm run build` then `npm start`.
-- **Docker**: `docker-compose up -d --build`.
+- **Docker**: `docker-compose up -d --build` (starts app, db, redis, and worker).
 
 ## Coding Standards
 - **Language**: All code, variables, and technical comments MUST be in English.
@@ -42,6 +44,7 @@ AuraVoice TTS is a premium, production-ready Text-to-Speech application. It aims
 - **PostgreSQL & Prisma**: Chosen as the primary database for robust, relational data storage. Prisma's `db push` is used in the Dockerfile for a zero-config setup.
 - **Local Filesystem Storage**: Audio files are saved to disk (`/uploads`) rather than storing base64 strings in the DB, preventing database bloat.
 - **Redis Fallback**: Redis is used for caching, but the app is designed to gracefully fall back to direct DB queries if Redis is unavailable.
+- **Asynchronous Processing**: BullMQ and Redis are used to decouple TTS generation from the main API thread, preventing UI blocking and improving scalability.
 
 ## Guidance for Future Extensions
 When adding new features:

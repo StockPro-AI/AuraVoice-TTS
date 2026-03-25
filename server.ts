@@ -7,6 +7,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { prisma, getOrCreateDefaultUser } from './src/server/db';
 import { connectRedis, redisClient } from './src/server/redis';
 
+import { ttsQueue } from './src/server/queue';
+
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 
@@ -60,101 +62,28 @@ app.post('/api/tts', async (req, res) => {
         userId: user.id,
         text: text,
         voiceConfigId: voiceConfig.id,
-        status: 'PENDING',
+        status: 'QUEUED',
       }
     });
 
-    let promptText = text;
-    if (isSSML) {
-      promptText = `Read the following SSML text, applying the appropriate pauses, emphasis, and pronunciation as indicated by the tags:\n\n${text}`;
-    } else if (preset && preset !== 'none') {
-      promptText = `Read the following text in a ${preset} tone:\n\n${text}`;
-    }
-
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash-preview-tts",
-      contents: [{ parts: [{ text: promptText }] }],
-      config: {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: voiceName || 'Kore' },
-            },
-        },
-      },
+    // Add job to queue
+    const job = await ttsQueue.add('generate-tts', {
+      ttsRequestId: ttsRequest.id,
+      text,
+      voiceName,
+      preset,
+      isSSML,
+      userId: user.id
     });
 
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    if (base64Audio) {
-      // Save audio to disk
-      const fileName = `${uuidv4()}.wav`;
-      const filePath = path.join(UPLOADS_DIR, fileName);
-      const audioBuffer = Buffer.from(base64Audio, 'base64');
-      await fs.writeFile(filePath, audioBuffer);
+    // Update DB with Job ID
+    await prisma.ttsRequest.update({
+      where: { id: ttsRequest.id },
+      data: { jobId: job.id }
+    });
 
-      // Create AudioFile record
-      const audioFile = await prisma.audioFile.create({
-        data: {
-          filePath: `/uploads/${fileName}`,
-          fileSize: audioBuffer.length,
-          mimeType: 'audio/wav',
-        }
-      });
+    res.json({ id: ttsRequest.id, status: 'QUEUED', jobId: job.id });
 
-      // Update TTS Request
-      await prisma.ttsRequest.update({
-        where: { id: ttsRequest.id },
-        data: {
-          status: 'COMPLETED',
-          audioFileId: audioFile.id,
-        }
-      });
-
-      // Update Cost
-      const chars = text.length;
-      const costPer1M = 15.00;
-      const estimatedCost = (chars / 1000000) * costPer1M;
-
-      let usage = await prisma.usageCost.findFirst({ where: { userId: user.id } });
-      if (usage) {
-        await prisma.usageCost.update({
-          where: { id: usage.id },
-          data: {
-            charactersUsed: usage.charactersUsed + chars,
-            requestCount: usage.requestCount + 1,
-            estimatedCost: usage.estimatedCost + estimatedCost,
-          }
-        });
-      } else {
-        await prisma.usageCost.create({
-          data: {
-            userId: user.id,
-            charactersUsed: chars,
-            requestCount: 1,
-            estimatedCost: estimatedCost,
-          }
-        });
-      }
-      
-      // Invalidate cache
-      if (redisClient.isReady) {
-        await redisClient.del(`history:${user.id}`);
-      }
-
-      res.json({ audioUrl: `/uploads/${fileName}`, id: ttsRequest.id });
-    } else {
-      await prisma.ttsRequest.update({
-        where: { id: ttsRequest.id },
-        data: { status: 'FAILED' }
-      });
-      res.status(500).json({ 
-        error: { 
-          code: 'TTS_GENERATION_ERROR', 
-          message: 'Die KI hat kein Audio generiert.', 
-          action: 'Bitte versuchen Sie es mit einem anderen Text oder einer anderen Stimme erneut.' 
-        } 
-      });
-    }
   } catch (error: any) {
     console.error('TTS Error:', error);
     
@@ -162,7 +91,7 @@ app.post('/api/tts', async (req, res) => {
     try {
       await prisma.errorLog.create({
         data: {
-          code: 'API_ERROR',
+          code: 'QUEUE_ERROR',
           message: error.message || 'Unknown error',
           stack: error.stack,
         }
@@ -173,11 +102,36 @@ app.post('/api/tts', async (req, res) => {
 
     res.status(500).json({ 
       error: { 
-        code: 'API_ERROR', 
-        message: error.message || 'Fehler bei der Kommunikation mit der Gemini API.', 
-        action: 'Überprüfen Sie Ihren API-Schlüssel und Ihr Kontingent (Quota).' 
+        code: 'QUEUE_ERROR', 
+        message: error.message || 'Fehler beim Einreihen des Jobs.', 
+        action: 'Überprüfen Sie die Redis-Verbindung.' 
       } 
     });
+  }
+});
+
+app.get('/api/jobs/status/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const request = await prisma.ttsRequest.findUnique({
+      where: { id },
+      include: { audioFile: true }
+    });
+
+    if (!request) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+
+    res.json({
+      id: request.id,
+      status: request.status,
+      audioUrl: request.audioFile?.filePath,
+      failureReason: request.failureReason,
+      retryCount: request.retryCount
+    });
+  } catch (error: any) {
+    console.error('Status Error:', error);
+    res.status(500).json({ error: 'Failed to fetch job status' });
   }
 });
 
@@ -226,7 +180,7 @@ app.get('/api/history', async (req, res) => {
     }
 
     const history = await prisma.ttsRequest.findMany({
-      where: { userId: user.id, status: 'COMPLETED' },
+      where: { userId: user.id },
       include: {
         audioFile: true,
         voiceConfig: true,
@@ -243,6 +197,7 @@ app.get('/api/history', async (req, res) => {
       preset: h.voiceConfig.preset || 'none',
       voiceName: h.voiceConfig.voiceName,
       isSSML: h.voiceConfig.isSSML,
+      status: h.status,
     }));
 
     if (redisClient.isReady) {

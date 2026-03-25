@@ -18,23 +18,29 @@ AuraVoice TTS is built as a Full-Stack application using a modern, containerized
 
 ### 3. Database Layer (PostgreSQL + Redis)
 - **Primary Database**: PostgreSQL 15 (embedded via Docker). Stores users, voice configurations, TTS requests, audio file metadata, usage costs, and error logs.
-- **Caching/Queue**: Redis 7 (embedded via Docker). Used for caching history requests and rate limiting, with a graceful fallback if unavailable.
+- **Caching/Queue**: Redis 7 (embedded via Docker). Used for caching history requests and as the backend for the BullMQ job queue.
 - **Audio Storage**: Audio files are saved to the local filesystem (`/app/uploads` mapped to a Docker volume), and only their file paths are stored in PostgreSQL.
 
-### 4. AI & TTS Pipeline
+### 4. Background Processing (Worker)
+- **Queue System**: BullMQ manages the asynchronous job queue (`tts-generation`).
+- **Worker Process**: A separate Node.js process (`worker.ts`) consumes jobs from the queue, interacts with the Gemini API, saves audio files, and updates database records (status, costs).
+- **Resilience**: Jobs are retried automatically on failure with exponential backoff.
+
+### 5. AI & TTS Pipeline
 - **Text Optimizer (`/api/optimize`)**: Uses `gemini-3-flash-preview` with strict system instructions to perform non-destructive text cleaning.
-- **Speech Synthesis (`/api/tts`)**: Uses `gemini-2.5-flash-preview-tts`. It dynamically constructs prompts based on user settings (SSML vs. Presets) and requests audio modality output.
+- **Speech Synthesis (`/api/tts`)**: Submits a job to the queue. The worker uses `gemini-2.5-flash-preview-tts` to generate audio.
 
 ## Data Flow
 
 1. **Input**: User enters text in the React UI.
 2. **Optimization (Optional)**: Text is sent to `/api/optimize`. The Express server calls the Gemini API, which returns cleaned text.
-3. **Generation**: Text and voice configurations are sent to `/api/tts`.
-4. **Database Pre-flight**: The server creates a `VoiceConfig` and a `TtsRequest` (status: PENDING) in PostgreSQL.
-5. **Synthesis**: The Express server formats the request (handling SSML or Presets) and calls the Gemini TTS model.
-6. **Storage**: The model returns base64 encoded audio. The server saves it to the local filesystem (`/uploads`), creates an `AudioFile` record, and updates the `TtsRequest` to COMPLETED. Usage costs are also updated in the database.
-7. **Response**: The server returns the URL of the saved audio file.
-8. **Playback & UI**: The client plays the audio via the URL and triggers a refresh of the history and cost dashboards.
+3. **Generation Request**: Text and voice configurations are sent to `/api/tts`.
+4. **Queueing**: The server creates a `VoiceConfig` and a `TtsRequest` (status: QUEUED) in PostgreSQL, adds a job to the BullMQ queue, and returns the job ID to the client.
+5. **Polling**: The client starts polling `/api/jobs/status/:id` every 2 seconds.
+6. **Processing (Worker)**: The worker picks up the job, updates status to PROCESSING, formats the request, and calls the Gemini TTS model.
+7. **Storage (Worker)**: The model returns base64 encoded audio. The worker saves it to the local filesystem (`/uploads`), creates an `AudioFile` record, updates the `TtsRequest` to COMPLETED, and updates usage costs.
+8. **Completion**: The client's polling request returns COMPLETED with the audio URL.
+9. **Playback & UI**: The client plays the audio via the URL and triggers a refresh of the history and cost dashboards.
 
 ## Error Handling Concept
 
