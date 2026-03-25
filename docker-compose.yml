@@ -8,5 +8,46 @@ services:
       - "3000:3000"
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://tts_user:secure_default@db:5432/tts_app?schema=public
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - audio_uploads:/app/uploads
     restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    container_name: auravoice-db
+    environment:
+      POSTGRES_USER: tts_user
+      POSTGRES_PASSWORD: secure_default
+      POSTGRES_DB: tts_app
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tts_user -d tts_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: auravoice-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  audio_uploads:

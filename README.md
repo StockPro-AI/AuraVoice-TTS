@@ -6,8 +6,9 @@ AuraVoice TTS is a premium, production-ready Text-to-Speech application powered 
 - **High-Quality TTS**: Powered by `gemini-2.5-flash-preview-tts`.
 - **Text Optimizer**: Non-destructive text cleaning using `gemini-3-flash-preview` to improve speech flow without altering meaning.
 - **Advanced Voice Controls**: Support for SSML, emotion presets, speed adjustment, and multiple languages.
-- **Cost Tracking**: Live dashboard monitoring character usage and estimated API costs.
-- **Local History**: IndexedDB-based local storage for saving and replaying past audio generations.
+- **Zero-Config Database**: Embedded PostgreSQL and Redis via Docker for persistent storage, cost tracking, and history management.
+- **Cost Tracking**: Live dashboard monitoring character usage and estimated API costs, stored securely in the database.
+- **Local History**: Server-side audio generation and local filesystem storage for saving and replaying past audio generations.
 - **Premium UI**: 4K-ready, futuristic dark theme with gold/silver accents and glassmorphism.
 
 ## Prerequisites
@@ -21,7 +22,7 @@ AuraVoice TTS is a premium, production-ready Text-to-Speech application powered 
 2. Rename `.env.example` to `.env` and insert your `GEMINI_API_KEY`.
 3. Double-click `start.bat`.
 
-The script will automatically check for Docker, build the images, start the container, and open the application in your default browser (`http://localhost:3000`).
+The script will automatically check for Docker, build the images, start the containers (App, PostgreSQL, Redis), run database migrations, and open the application in your default browser (`http://localhost:3000`).
 
 ## Local Setup (Without Docker)
 
@@ -32,12 +33,16 @@ If you prefer to run the application natively:
    npm install
    ```
 2. **Configure Environment**:
-   Copy `.env.example` to `.env` and add your `GEMINI_API_KEY`.
-3. **Start Development Server**:
+   Copy `.env.example` to `.env` and add your `GEMINI_API_KEY`. You will also need a running PostgreSQL instance and configure `DATABASE_URL`.
+3. **Run Migrations**:
+   ```bash
+   npx prisma db push
+   ```
+4. **Start Development Server**:
    ```bash
    npm run dev
    ```
-4. **Build for Production**:
+5. **Build for Production**:
    ```bash
    npm run build
    npm start

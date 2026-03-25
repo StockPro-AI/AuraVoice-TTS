@@ -18,5 +18,5 @@ RUN npm run build
 # Expose the port the app runs on
 EXPOSE 3000
 
-# Start the application
-CMD ["npm", "start"]
+# Start the application (push schema to DB, then start)
+CMD ["sh", "-c", "npx prisma db push --accept-data-loss && npx tsx server.ts"]

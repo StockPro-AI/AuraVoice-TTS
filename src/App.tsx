@@ -3,8 +3,7 @@ import { Play, Square, Pause, Download, Share2, Wand2, Loader2, AudioLines, Aler
 import { CostDashboard } from './components/CostDashboard';
 import { VoiceSettings, VoiceConfig } from './components/VoiceSettings';
 import { AudioHistory } from './components/AudioHistory';
-import { addCostData } from './store/costStore';
-import { saveAudio, SavedAudio } from './store/audioStore';
+import { SavedAudio } from './store/audioStore';
 import { AppError, parseError } from './utils/errors';
 
 export default function App() {
@@ -94,21 +93,10 @@ export default function App() {
       }
       
       const data = await res.json();
+      setAudioUrl(data.audioUrl);
 
-      const audioBlob = new Blob([Uint8Array.from(atob(data.audio), c => c.charCodeAt(0))], { type: 'audio/wav' });
-      const url = URL.createObjectURL(audioBlob);
-      setAudioUrl(url);
-      addCostData(text.length);
-
-      // Save to history
-      await saveAudio({
-        id: Date.now().toString(),
-        text: text.substring(0, 150) + (text.length > 150 ? '...' : ''),
-        audioData: data.audio,
-        date: Date.now(),
-        preset: voiceConfig.preset,
-        voiceName: voiceConfig.voiceName
-      });
+      // Notify components to refresh data
+      window.dispatchEvent(new Event('cost_updated'));
       window.dispatchEvent(new Event('history_updated'));
 
       // Auto-play
@@ -179,11 +167,14 @@ export default function App() {
   };
 
   const handlePlayHistory = (item: SavedAudio) => {
-    const audioBlob = new Blob([Uint8Array.from(atob(item.audioData), c => c.charCodeAt(0))], { type: 'audio/wav' });
-    const url = URL.createObjectURL(audioBlob);
-    setAudioUrl(url);
+    setAudioUrl(item.audioUrl);
     setText(item.text.replace('...', '')); // Restore partial text
-    setVoiceConfig(prev => ({ ...prev, voiceName: item.voiceName, preset: item.preset }));
+    setVoiceConfig(prev => ({ 
+      ...prev, 
+      voiceName: item.voiceName, 
+      preset: item.preset === 'none' ? undefined : item.preset,
+      isSSML: item.isSSML || false
+    }));
     
     setTimeout(() => {
       if (audioRef.current) {

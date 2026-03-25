@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  username      String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  ttsRequests   TtsRequest[]
+  usageCosts    UsageCost[]
+}
+
+model VoiceConfig {
+  id          String       @id @default(uuid())
+  language    String
+  voiceName   String
+  speed       Float
+  preset      String?
+  isSSML      Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  ttsRequests TtsRequest[]
+}
+
+model AudioFile {
+  id          String      @id @default(uuid())
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  createdAt   DateTime    @default(now())
+  ttsRequest  TtsRequest?
+}
+
+model TtsRequest {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  text          String
+  voiceConfigId String
+  voiceConfig   VoiceConfig @relation(fields: [voiceConfigId], references: [id])
+  audioFileId   String?     @unique
+  audioFile     AudioFile?  @relation(fields: [audioFileId], references: [id])
+  status        String      // "PENDING", "COMPLETED", "FAILED"
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model UsageCost {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  charactersUsed  Int
+  requestCount    Int
+  estimatedCost   Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ErrorLog {
+  id          String   @id @default(uuid())
+  code        String
+  message     String
+  stack       String?
+  createdAt   DateTime @default(now())
+}

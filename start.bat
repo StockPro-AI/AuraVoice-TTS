@@ -40,7 +40,7 @@ if "%CONTAINER_ID%"=="" (
 ) else (
     echo [INFO] Container existiert bereits. Starte Anwendung...
     :: 5. If already installed: directly start the application
-    docker start auravoice-tts
+    docker-compose up -d
 )
 
 if %errorlevel% neq 0 (

@@ -4,23 +4,16 @@ export const BUDGET_LIMIT = 5.00; // $5 budget
 export interface CostData {
   chars: number;
   requests: number;
+  estimatedCost: number;
 }
 
-export function getCostData(): CostData {
+export async function fetchCostData(): Promise<CostData> {
   try {
-    const data = localStorage.getItem('tts_cost_data');
-    if (data) return JSON.parse(data);
+    const res = await fetch('/api/costs');
+    if (!res.ok) throw new Error('Failed to fetch costs');
+    return await res.json();
   } catch (e) {
-    console.error("Failed to parse cost data", e);
+    console.error("Failed to fetch cost data", e);
+    return { chars: 0, requests: 0, estimatedCost: 0 };
   }
-  return { chars: 0, requests: 0 };
-}
-
-export function addCostData(chars: number): CostData {
-  const data = getCostData();
-  data.chars += chars;
-  data.requests += 1;
-  localStorage.setItem('tts_cost_data', JSON.stringify(data));
-  window.dispatchEvent(new Event('cost_updated'));
-  return data;
 }

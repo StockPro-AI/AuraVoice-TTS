@@ -1,19 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { getCostData, COST_PER_1M_CHARS, BUDGET_LIMIT, CostData } from '../store/costStore';
+import { fetchCostData, BUDGET_LIMIT, CostData } from '../store/costStore';
 import { AlertCircle, Activity } from 'lucide-react';
 
 export function CostDashboard() {
-  const [data, setData] = useState<CostData>({ chars: 0, requests: 0 });
+  const [data, setData] = useState<CostData>({ chars: 0, requests: 0, estimatedCost: 0 });
 
   useEffect(() => {
-    setData(getCostData());
-    const handleUpdate = () => setData(getCostData());
-    window.addEventListener('cost_updated', handleUpdate);
-    return () => window.removeEventListener('cost_updated', handleUpdate);
+    const loadData = async () => {
+      const costData = await fetchCostData();
+      setData(costData);
+    };
+
+    loadData();
+    window.addEventListener('cost_updated', loadData);
+    return () => window.removeEventListener('cost_updated', loadData);
   }, []);
 
-  const estimatedCost = (data.chars / 1000000) * COST_PER_1M_CHARS;
-  const budgetPercentage = (estimatedCost / BUDGET_LIMIT) * 100;
+  const budgetPercentage = (data.estimatedCost / BUDGET_LIMIT) * 100;
   const isWarning = budgetPercentage >= 80;
 
   return (
@@ -36,7 +39,7 @@ export function CostDashboard() {
         <div className="flex justify-between items-end">
           <div>
             <p className="text-[var(--text-muted)] text-xs">Geschätzte Kosten</p>
-            <p className="font-mono text-lg">${estimatedCost.toFixed(4)}</p>
+            <p className="font-mono text-lg">${data.estimatedCost.toFixed(4)}</p>
           </div>
           {isWarning && (
             <div className="flex items-center gap-1 text-red-400 text-xs bg-red-400/10 px-2 py-1 rounded">
